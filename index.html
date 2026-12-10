@@ -66,7 +66,7 @@ function an(node,ch=0){const a=ctx.createAnalyser();a.fftSize=2048;a.smoothingTi
 function trackInfo(s){const t=s.getAudioTracks()[0];let caps={};try{caps=t.getCapabilities?.()||{}}catch{}return {label:t.label,settings:t.getSettings?.()||{},max:caps.channelCount?.max??null}}
 function showDiag(){const text=reported.map((x,i)=>'Gerät '+(i+1)+': '+x.label+' | gemeldet: '+(x.settings.channelCount??'unbekannt')+' | max: '+(x.max??'unbekannt')+' | AGC: '+(x.settings.autoGainControl??'?')+' | AEC: '+(x.settings.echoCancellation??'?')+' | NS: '+(x.settings.noiseSuppression??'?')).join('\n');$('diag').textContent=(actualMode||'Nicht aktiv')+' · '+(work?'AudioWorklet':'Analyser-Fallback')+'\n'+text+'\nTatsächliche Worklet-Eingangskanäle: '+(observed?.join(' / ')??'noch nicht gemessen')+'\n'+diagnostic;$('routing').textContent=(actualMode?({stereo:'Ein Gerät · zwei gewählte Kanäle',dual:'Zwei Audiogeräte',mono:'Nur Mono · rechter Charakter ohne Live-Audio'})[actualMode]:'Nicht verbunden')+(verified?' · Einzeltests bestanden':' · noch nicht kalibriert')+(swapped?' · Zuordnung vertauscht':'');}
 function stopTracks(s){s?.getTracks().forEach(t=>t.stop())}
-async function stop(keepReconnect=false){session++;if(!keepReconnect){restoreWanted=false;clearTimeout(reconnectTimer)}demo=false;clearInterval(timer);timer=null;cal=null;latest=null;latestAt=0;observed=null;verified=false;actualMode='';duplicateCount=liveCount=0;reported=[];diagnostic='';holds=[0,0];active=[false,false];renderData=[];streams.forEach(stopTracks);streams=[];analysers=[];if(work){work.port.onmessage=null;try{work.disconnect()}catch{}work=null}silent=null;const old=ctx;ctx=null;if(old)await old.close().catch(()=>{});actors.forEach(a=>{a.hold=0;a.manual=0});for(let i=0;i<2;i++){$('m'+i).value=0;$('live'+i).textContent='Nicht verbunden'}$('calibrate').disabled=true;showDiag()}
+async function stop(keepReconnect=false){session++;if(!keepReconnect){restoreWanted=false;clearTimeout(reconnectTimer)}demo=false;clearInterval(timer);timer=null;cal=null;latest=null;latestAt=0;observed=null;verified=false;actualMode='';duplicateCount=liveCount=0;reported=[];diagnostic='';holds=[0,0];active=[false,false];renderData=[];streams.forEach(stopTracks);streams=[];analysers=[];if(work){work.port.onmessage=null;try{work.disconnect()}catch{}work=null}silent=null;const old=ctx;ctx=null;if(old)await old.close().catch(()=>{});actors.forEach(a=>{a.hold=0;a.manual=0});for(let i=0;i<2;i++){$('m'+i).value=0;$('live'+i).textContent='Nicht verbunden'}$('calibrate').disabled=true;$('calNext').hidden=true;$('calText').textContent='Nach dem Start beide Live-Pegel prüfen.';showDiag()}
 function disconnected(){if(!restoreWanted)return;status('Audiogerät unterbrochen. Erneute Verbindung wird versucht, sofern es wieder verfügbar ist.');clearTimeout(reconnectTimer);reconnectTimer=setTimeout(async()=>{if(!restoreWanted||busy)return;try{await refresh();const wanted=lastConfig?.ids||[];if(wanted.some(id=>id&&!devices.some(d=>d.deviceId===id))){status('Audiogerät fehlt. Wieder anschließen und Animation starten.');await stop(true);return}await start(true)}catch(e){status(errorText(e))}},800)}
 async function setupWorklet(sources,indices,token){
  if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')return;
@@ -81,18 +81,17 @@ async function start(reconnecting=false){
  let mode=$('mode').value,id=$('mic0').value,id2=$('mic1').value;
  if(!devices.length){let probe=await capture('',2);await refresh();id=$('mic0').value;id2=$('mic1').value;stopTracks(probe);streams=[]}
  if(mode==='dual'&&(!id||!id2||id===id2))throw Error('Für zwei Einzelgeräte bitte zwei unterschiedliche Mikrofone wählen.');
- if(mode==='auto'&&id&&id2&&id!==id2&&!known(devices.find(x=>x.deviceId===id)))mode='dual';
  let s=await capture(id,mode==='dual'||mode==='mono'?1:2);let info=trackInfo(s);reported=[info];
  if(mode==='auto'){
   if(info.settings.channelCount===1){
-   const first=devices.find(x=>x.deviceId===id);const second=devices.find(x=>x.deviceId===id2);
+   const first=devices.find(x=>x.deviceId===id);
    if(id2&&id2!==id){mode='dual'}
    else if(/focusrite|scarlett|clarett/i.test(first?.label||'')&&(devices.find(x=>x.deviceId!==id&&/focusrite|scarlett|clarett/i.test(x.label)))){id2=devices.find(x=>x.deviceId!==id&&/focusrite|scarlett|clarett/i.test(x.label)).deviceId;$('mic1').value=id2;mode='dual'}
    else mode='mono';
   }else mode='stereo';
  }
  if(mode==='stereo'&&info.settings.channelCount===1)mode='mono';
- if(mode==='dual'){const s2=await capture(id2,1);const t2=trackInfo(s2);reported.push(t2);if(info.settings.deviceId&&info.settings.deviceId===t2.settings.deviceId)throw Error('Browser liefert für beide Auswahlen dasselbe Gerät. Stereo-Modus oder andere Geräte versuchen.')}
+ if(mode==='dual'){if(!id2||id2===id)throw Error('Zwei unterschiedliche Audiogeräte erforderlich.');const s2=await capture(id2,1);const t2=trackInfo(s2);reported.push(t2);if(info.settings.deviceId&&info.settings.deviceId===t2.settings.deviceId)throw Error('Browser liefert für beide Auswahlen dasselbe Gerät. Stereo-Modus oder andere Geräte versuchen.')}
  actualMode=mode;const key=profileKey(reported);lastConfig={key,ids:[id,...(mode==='dual'?[id2]:[])]};const profile=readProfiles()[key];noiseFloor=[.001,.001];leak=[.18,.18];swapped=false;
  if(profile){swapped=!!profile.swap;noiseFloor=profile.noise||noiseFloor;leak=profile.leak||leak;for(let i=0;i<2;i++)if(profile.threshold?.[i]!=null)$('th'+i).value=profile.threshold[i]}
  const count=info.settings.channelCount;configureChannels(count||info.max||2);
@@ -108,7 +107,7 @@ async function start(reconnecting=false){
 }
 let channelEdited=false;
 function processAudio(){
- if(!ctx||ctx.state!=='running')return;
+ if(!ctx)return;if(ctx.state!=='running'){renderData=[];return;}
  for(const k of analysers)k.a.getFloatTimeDomainData(k.b);
  const fallback=()=>statsPair(analysers[0]?.b,analysers[1]?.b,ctx.sampleRate);
  const frame=latest&&performance.now()-latestAt<250?latest:fallback();
@@ -129,7 +128,7 @@ const steps=['Beide schweigen (3 Sekunden).','Person links spricht allein (5 Sek
 function showCalibration(){$('calText').textContent=steps[cal.phase];$('calNext').hidden=false;$('calNext').disabled=false}
 $('calibrate').onclick=()=>{if(!ctx||actualMode==='mono')return;verified=false;cal={phase:0,rows:[[],[],[],[]],until:0};showCalibration()};
 $('calNext').onclick=()=>{if(!cal||cal.until)return;cal.until=performance.now()+[3000,5000,5000,4000][cal.phase];$('calNext').disabled=true;$('calText').textContent=steps[cal.phase]+' Messung läuft …'};
-$('swap').onclick=()=>{swapped=!swapped;saveProfile();showDiag()};
+$('swap').onclick=()=>{if(actualMode==='mono'||(actualMode==='stereo'&&observed?.[0]===1)){status('Nur ein Audiokanal verfügbar; kein Tausch möglich.');return}swapped=!swapped;saveProfile();showDiag()};
 $('mode').onchange=updateMode;
 for(let i=0;i<2;i++)$('ch'+i).onchange=()=>{channelEdited=true;verified=false;status('Kanalwahl geändert. Animation erneut starten.')};
 $('scan').onclick=scan;$('start').onclick=()=>start();$('stop').onclick=async()=>{if(!busy){await stop();status('Gestoppt.')}};$('demo').onclick=async()=>{if(!busy){await stop();demo=true;actors.forEach(a=>a.demoStart=performance.now());status('Demo aktiv – ohne Mikrofon.')}};
@@ -262,7 +261,7 @@ function loop(t){
  const samples=actors.map((a,i)=>{
   const manual=t<a.manual;
   const isDemo=demo&&Math.floor((t-(a.demoStart||0))/demoDuration)%2===i;
-  if(manual||isDemo){sim=true;const p=demoPose(manual?t-(a.manualStart||a.manual-2600):t-(a.demoStart||0));return {level:p.j*.085,pose:p,sim}}
+  if(manual||isDemo){const p=demoPose(manual?t-(a.manualStart||a.manual-2600):t-(a.demoStart||0));return {level:p.j*.085,pose:p,sim:true}}
   if(demo)return {level:0,pose:poses[6],sim:true};
   return renderData[i]||{level:0,pose:poses[6],sim:false,allow:false};
  });
