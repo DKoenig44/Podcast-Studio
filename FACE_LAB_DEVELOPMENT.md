@@ -38,3 +38,7 @@ Suggested test phrases: "Moin, was geht?", "Mama macht morgen Mittagessen", "Pet
 - Mouth interiors, teeth, tongue and blink appearance are not verified; no claim of anatomical 3D reconstruction. The current lab visualizes eyelid landmarks; a new blink rig is still outstanding.
 - The pose demonstration is reference interpolation, not a phonetic coarticulation implementation. German visemes, trained model timing, two live microphones, latency and mobile performance still need real verification.
 - No production index.html changes and no release as version 1.0 until real speech/rendered sequences pass user visual review.
+
+## Latest verified browser run
+- Run 48666730844 completed successfully. Neutral pixel difference 0, outside crop 0, outside alpha mask 0, nonempty alpha pixels 12055 on a synthetic test. Both 478-point detections successful; no unhandled browser errors.
+- Two independent HeadAudio adapter nodes initialized successfully with synthetic sources. No actual phonetic recognition test or two-microphone hardware test was conducted.
