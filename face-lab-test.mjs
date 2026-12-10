@@ -36,7 +36,7 @@ try{
  await page.locator('#detect').click();
  await page.waitForFunction(()=>document.getElementById('detect').disabled===false,{},{timeout:150000});
  const detection=await page.locator('#status').innerText();
- const measured=await page.evaluate(()=>actors.map(a=>({method:a.base.method,points:a.base.mesh?.length||0,outer:a.base.outer,inner:a.base.inner,eyes:a.base.eyes,matrix:a.base.matrix||null})));
+ const measured=await page.evaluate(()=>actors.map(a=>({method:a.base.method,points:a.base.mesh?.length||0,outer:a.base.outer,inner:a.base.inner,eyes:a.base.eyes,anchors:a.base.anchors,matrix:a.base.matrix||null})));
  await fs.writeFile('face-landmarks-result.json',JSON.stringify({detection,measured},null,2));
  await page.screenshot({path:'face-lab-landmarks.png',fullPage:true});
  console.log('NEUTRAL',JSON.stringify(neutral),'MORPH',JSON.stringify(morph));
@@ -45,6 +45,5 @@ try{
  console.log('Browser errors:',JSON.stringify(errors));
  assert.equal(errors.length,0,'unexpected browser errors');
  // Small actual screenshot of both landmark closeups, printed as base64 for inspection without private data.
- const panel=await page.locator('.pair').screenshot({type:'jpeg',quality:55});
- console.log('FACE_LAB_PREVIEW_BASE64 '+panel.toString('base64'));
+ for(const [id,side] of [['0','LEFT'],['1','RIGHT']]){await page.selectOption('#actor',id);const panel=await page.locator('#before').screenshot({type:'jpeg',quality:65});console.log('FACE_LAB_'+side+'_BASE64 '+panel.toString('base64'));}
 }finally{await browser.close()}
