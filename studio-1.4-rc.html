@@ -321,13 +321,13 @@ let obsConnectionText='OBS-Ausgabe nicht aktiv';
 obsBridge?.bind(s=>{obsConnectionText=s;obsLabel(s)});
 async function copyOBS(renew=false){
  if(!obsBridge){$('obsStatus').textContent='OBS-Modul konnte nicht geladen werden.';return}
- const link=renew?obsBridge.renew():obsBridge.enable(),field=$('obsUrl');
+ const link=renew?obsBridge.renew():obsBridge.enable(),field=$('obsUrl');updateOBSBackground();
  field.hidden=false;field.value=link;
  try{await navigator.clipboard.writeText(link);obsNotice='Link kopiert'}
  catch{field.focus();field.select();try{obsNotice=document.execCommand('copy')?'Link kopiert':'Link markiert – Strg+C drücken'}catch{obsNotice='Link markiert – Strg+C drücken'}}
  obsNoticeUntil=performance.now()+8000;obsLabel(obsConnectionText);
 }
-$('obsCopy').onclick=()=>copyOBS();$('obsRenew').onclick=()=>copyOBS(true);$('obsDisconnect').onclick=()=>{obsBridge?.disable();obsNoticeUntil=0;$('obsUrl').hidden=true;obsLabel(obsConnectionText)};
+$('obsCopy').onclick=()=>copyOBS();$('obsRenew').onclick=()=>copyOBS(true);$('obsDisconnect').onclick=()=>{obsBridge?.disable();updateOBSBackground();obsNoticeUntil=0;$('obsUrl').hidden=true;obsLabel(obsConnectionText)};
 function renderOBSReceiver(){
  if(!prepared){prepare();return}
  const frame=obsBridge?.snapshot();
@@ -413,8 +413,9 @@ function acoustic(k,a,level,th){
  return p;
 }
 let prevT=0;
-function loop(t){
- if(isOBS){renderOBSReceiver();requestAnimationFrame(loop);return}
+function loop(t,background=false){
+ if(isOBS){renderOBSReceiver();if(!background)requestAnimationFrame(loop);return}
+ if(document.hidden&&!background){requestAnimationFrame(loop);return}
  const dt=clamp(prevT?t-prevT:16,1,80);prevT=t;updateTextureAudio(dt);
  const samples=actors.map((a,i)=>{
   const manual=t<a.manual;
@@ -442,6 +443,12 @@ function loop(t){
   if(sim)$('m'+i).value=level;
   const v=$('pose'+i);if(v&&v.textContent!==goal.name)v.textContent=goal.name;
  });
- renderFaces(t);requestAnimationFrame(loop);
+ renderFaces(t);if(!background)requestAnimationFrame(loop);
 }
+// RAF may pause when the controller is covered/minimized. A best-effort timer
+// keeps the existing animation loop advancing while an OBS connection is enabled.
+let obsBackgroundTimer=null;
+function updateOBSBackground(){clearInterval(obsBackgroundTimer);obsBackgroundTimer=null;if(document.hidden&&!isOBS&&obsBridge?.active())obsBackgroundTimer=setInterval(()=>loop(performance.now(),true),25)}
+document.addEventListener('visibilitychange',updateOBSBackground);
+window.addEventListener('pagehide',()=>clearInterval(obsBackgroundTimer));
 requestAnimationFrame(loop);</script></html>
