@@ -126,15 +126,15 @@ window.PodcastTextureFace=(()=>{
  const LEVELS=[.25,.50,.75,1];
  const FAMILIES=KEYS.filter(k=>k!=='neutral');
  const APERTURE={aa:1,E:.58,O:.85,U:.82,FF:.48,SS:.43,CH:.65,L:.55,KG:.75,relaxed:.56,PP:0};
- const WIDTH={aa:.72,E:.42,O:.60,U:.64,FF:.36,SS:.35,CH:.60,L:.50,KG:.65,relaxed:.40,PP:.25};
+ const WIDTH={aa:.72,E:.48,O:1.04,U:1.10,FF:.36,SS:.40,CH:.88,L:.50,KG:.65,relaxed:.44,PP:.25};
  const axis=g=>{const l=g.outer[0],r=g.outer[10],mid=mix(l,r,.5),w=dist(l,r),ux=(r[0]-l[0])/w,uy=(r[1]-l[1])/w;return {mid,w,local:p=>[(p[0]-mid[0])*ux+(p[1]-mid[1])*uy,-(p[0]-mid[0])*uy+(p[1]-mid[1])*ux],global:p=>[mid[0]+p[0]*ux-p[1]*uy,mid[1]+p[0]*uy+p[1]*ux]}};
  function stablePose(base,guide,old,key,level,side){
   const B=axis(base),R=axis(guide),C=axis(old),b={outer:base.outer.map(B.local),inner:base.inner.map(B.local)},r={outer:guide.outer.map(R.local),inner:guide.inner.map(R.local)},c=old.inner.map(C.local);
-  const xFactor=WIDTH[key]*level*(side===1?.83:1);
+  const xFactor=clamp(WIDTH[key]*level*(side===1?.90:1));
   const result={inner:b.inner.map(p=>[...p]),outer:b.outer.map(p=>[...p])};
   // Keep the original axis and midpoint exactly. Width changes symmetrically and
   // only within plausible limits; the whole mouth cannot drift or rotate.
-  const half=B.w/2,ratio=clamp(R.w/B.w,.72,1.15),corner=half*(1+(ratio-1)*xFactor);
+  const half=B.w/2,ratio=clamp(R.w/B.w,.60,1.15),corner=half*(1+(ratio-1)*xFactor);
   for(const name of ['outer','inner'])for(let j=0;j<N;j++){
    const p=b[name][j],q=r[name][j];result[name][j][0]=p[0]+clamp(q[0]-p[0],-B.w*.17,B.w*.17)*xFactor;
   }
@@ -143,7 +143,9 @@ window.PodcastTextureFace=(()=>{
   for(let j=1;j<10;j++){
    const k=N-j,bu=b.inner[j][1],bl=b.inner[k][1],seam=(bu+bl)/2,initial=Math.max(.06,bl-bu);
    const maxOld=Math.max(initial,c[k][1]-c[j][1]),refGap=Math.max(.04,r.inner[k][1]-r.inner[j][1]);
-   let gap=key==='PP'?initial*(1-level):initial+(Math.max(initial,Math.min(refGap,maxOld))*APERTURE[key]-initial)*level;
+   // New photos shape the lips; the known RC aperture supplies an absolute cap.
+   const cap=Math.max(initial,Math.min(maxOld,.76*maxOld+.24*refGap));
+   let gap=key==='PP'?initial*(1-level):initial+(cap*APERTURE[key]-initial)*level;
    gap=Math.max(.045,gap);
    const up=key==='PP'?.5:.23,uy=seam-gap*up,ly=seam+gap*(1-up);
    result.inner[j][1]=uy;result.inner[k][1]=ly;
@@ -180,7 +182,7 @@ window.PodcastTextureFace=(()=>{
  }
  function shapeDistance(a,b){if(!a||!b)return Infinity;let d=0;for(const name of ['inner','outer'])for(let j=0;j<N;j++)d=Math.max(d,dist(a[name][j],b[name][j]));return d}
  function renderNatural(a,geo,layer,activity=1,ff=0){
-  const g=layer.getContext('2d'),neutral=a.poses.neutral,donor=a.oralDonor,dst=[...geo.inner,...geo.outer,...a.rim],orig=[...a.base.inner,...a.base.outer,...a.rim];
+  const g=layer.getContext('2d'),neutral=a.poses.neutral,donor=ff&&a.poses.FF?a.poses.FF:a.oralDonor,dst=[...geo.inner,...geo.outer,...a.rim],orig=[...a.base.inner,...a.base.outer,...a.rim];
   g.clearRect(0,0,layer.width,layer.height);g.drawImage(neutral.img,0,0);
   mesh(g,neutral.img,orig,dst,SKIN);
   g.save();path(g,geo.outer);g.clip();
@@ -199,25 +201,27 @@ window.PodcastTextureFace=(()=>{
   g.restore();mask(g,a.base);
  }
  class NaturalRenderer extends Renderer{
-  constructor(data,extra){super(data);this.extra=extra;this.intensities=[.75,.55];this.profile='natuerlich';this.oldMode=false}
+  constructor(data,extra,extraRight,prepared){super(data);this.extra=[extra,extraRight];this.prepared=prepared;this.intensities=[.75,.55];this.profile='natuerlich';this.oldMode=false}
   async init(){if(!await super.init())return false;
    try{
     for(const [i,a] of this.actors.entries()){
-     a.extra={};if(i===0&&this.extra?.poses)for(const [k,p] of Object.entries(this.extra.poses)){const img=new Image();img.src=p.image;await img.decode();if(img.width===a.box.w&&img.height===a.box.h)a.extra[k]={img,geo:p.geo}}
-     a.mouthWidth=axis(a.base).w;a.stages={};a.layer=cv(a.box.w,a.box.h);a.current=a.base;a.rendered=null;a.level=0;a.active=0;a.lastGeometry=null;a.last=null;
+     a.extra={};if(this.extra[i]?.poses)for(const [k,p] of Object.entries(this.extra[i].poses)){const img=new Image();img.src=p.image;await img.decode();if(img.width===a.box.w&&img.height===a.box.h)a.extra[k]={img,geo:p.geo}}
+     a.mouthWidth=axis(a.base).w;a.stages={};a.layer=cv(a.box.w,a.box.h);a.current=a.base;a.rendered=null;a.level=0;a.active=0;a.lastGeometry=null;a.last=null;a.contact=false;a.renderedContact=null;
      // New left vowel photos are registered once in development; their smaller
      // shapes guide the matching families. Other families use verified RC sources.
-     const choices={aa:'aa_2',E:'E_1',O:'O_2',U:'U_2'};
-     for(const key of FAMILIES){const old=a.poses[key],guide=a.extra[choices[key]]||old;
-      a.stages[key]=LEVELS.map(v=>stablePose(a.base,guide.geo,old.geo,key,v,i));
+     const choices={aa:['aa_1','aa_1','aa_2','aa_3'],E:['E_1','E_1','E_2','E_3'],O:['O_1','O_1','O_2','O_3'],U:['U_1','U_1','U_2','U_3']};
+     for(const key of FAMILIES){const old=a.poses[key];
+      a.stages[key]=this.prepared?.actors?.[i]?.stages?.[key]||LEVELS.map((v,j)=>stablePose(a.base,(a.extra[choices[key]?.[j]]||old).geo,old.geo,key,v,i));
      }
-     a.oralDonor=a.extra.aa_2||a.poses.aa;
+     // The new right photos have cooler lighting and a larger identity residual;
+     // use their measured articulation only, not their skin or lip pigment.
+     a.oralDonor=(i===0?a.extra.aa_2:null)||a.poses.aa;
      if(poly(a.oralDonor.geo.inner)<12)a.oralDonor=a.poses.aa;
     }
     return true;
    }catch(e){this.error=e.message;this.ready=false;return false}
   }
-  reset(){super.reset();for(const a of this.actors){a.current=a.base;a.rendered=null;a.level=0;a.active=0;a.lastGeometry=null;a.last=null}}
+  reset(){super.reset();for(const a of this.actors){a.current=a.base;a.rendered=null;a.level=0;a.active=0;a.lastGeometry=null;a.last=null;a.contact=false;a.renderedContact=null}}
   target(i,p,allow,model,gain,dt){
    if(this.oldMode)return super.target(i,p,allow,model,gain,dt);
    const a=this.actors[i];if(!a)return;dt=clamp(dt,1,80);
@@ -243,14 +247,17 @@ window.PodcastTextureFace=(()=>{
    const maxMove=(closure?3.5:2.1)*dt/16.67;
    a.current={inner:a.current.inner.map((v,j)=>{const q=mix(v,goal.inner[j],blend),d=dist(v,q);return d>maxMove?mix(v,q,maxMove/d):q}),outer:a.current.outer.map((v,j)=>{const q=mix(v,goal.outer[j],blend),d=dist(v,q);return d>maxMove?mix(v,q,maxMove/d):q})};
    a.lastGeometry=a.current;
+   const contact=a.weights.FF||0,small=poly(a.current.inner)<a.mouthWidth*2.0;
+   if(small&&contact>.62)a.contact=true;
+   else if(contact<.25)a.contact=false;
   }
   draw(g,i){
    if(this.oldMode)return super.draw(g,i);
    const a=this.actors[i];if(!a||a.active<.008||a.level<.004)return;
-   if(shapeDistance(a.rendered,a.current)>.10||!a.rendered){renderNatural(a,a.current,a.layer,a.active);a.rendered=a.current}
+   if(shapeDistance(a.rendered,a.current)>.10||!a.rendered||a.renderedContact!==a.contact){renderNatural(a,a.current,a.layer,a.active,a.contact);a.rendered=a.current;a.renderedContact=a.contact}
    g.drawImage(a.layer,a.crop.x+a.box.x/2,a.crop.y+a.box.y/2,a.box.w/2,a.box.h/2);
   }
-  renderGrade(i,key,level){const a=this.actors[i],c=cv(a.box.w,a.box.h);if(key==='neutral'||level===0)return c;renderNatural(a,stageGeo(a,key,level),c,1);return c}
+  renderGrade(i,key,level){const a=this.actors[i],c=cv(a.box.w,a.box.h);if(key==='neutral'||level===0)return c;renderNatural(a,stageGeo(a,key,level),c,1,key==='FF');return c}
  }
 
  return {Renderer,NaturalRenderer,AudioAdapter,geometry,affine,heuristic,stablePose,weightedShape,stageGeo,axis,shapeDistance};
