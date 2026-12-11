@@ -21,7 +21,7 @@ const v=await p.evaluate(async()=>{
   }
   for(const [j,k] of ['aa','E','SS','FF','O','PP'].entries()){
    const prev=textureFace.frame(a,k,k,0,1),next=textureFace.frame(a,k,k,0,f);
-   if(bytes(prev).some((n,z)=>n!==bytes(next)[z]))scaled++;
+   const pb=bytes(prev),nb=bytes(next);if(pb.some((n,z)=>n!==nb[z]))scaled++;
    for(const [q,layer] of [prev,next].entries()){
     const patch=cv(a.box.w,a.box.h),g=patch.getContext('2d');g.drawImage(a.poses.neutral.img,0,0);g.drawImage(layer,0,0);const h=150*patch.height/patch.width;sg.drawImage(patch,j*160+5,i*380+q*190+25,150,h);sg.fillText((i?'R ':'L ')+k+' '+(q?f*100:100)+'%',j*160+5,i*380+q*190+18);
    }
