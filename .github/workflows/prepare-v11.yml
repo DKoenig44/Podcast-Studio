@@ -1,0 +1,28 @@
+name: Prepare v1.1 vowel references
+on:
+  push:
+    branches: [feature/natural-speech-engine-v1.1]
+    paths: ['prepare-v11.html','prepare-v11.mjs','.github/workflows/prepare-v11.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/http.log 2>&1 &
+          node prepare-v11.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v11-vowel-references
+          path: |
+            v11-extra.json
+            v11-contact.jpg
