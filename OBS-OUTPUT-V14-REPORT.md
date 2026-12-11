@@ -1,0 +1,9 @@
+# Podcast Studio 1.4 RC — OBS browser output
+
+- The accepted Studio 1.3 HTML (blob 93424872f265c100b1caff0feb744cfc34e80772), face-engine-v13.js and existing viseme atlas remain unchanged. The new page uses the same face engine and original studio image. The audio-manager source block is byte-identical.
+- The copy button generates a persistent random 128-bit session ID in the URL fragment. The receiver opens the same new page in a clean picture-only mode. The controller sends compact rendered mouth pose IDs, interpolation value, intensity and eyelid positions. No microphone audio, recordings, transcripts or video frames are sent. The receiver never starts audio capture. The link is a bearer secret; keep it private, and renew it to revoke the old one.
+- PeerJS 1.5.5 is loaded on demand from jsDelivr; production uses the default public PeerJS signaling/ICE service. This adds an internet/service dependency. No new locally installed program or OBS plugin is required. The actual public service and OBS CEF have not been independently tested. A hidden-controller interval provides best-effort animation scheduling; keep the studio open and preferably visible, since browsers can throttle background pages.
+- Browser test run https://github.com/DKoenig44/Podcast-Studio/actions/runs/48792090919 passed with two separate Chromium contexts and a local PeerServer. Real WebRTC data channel; clipboard verified; 1920x1080 viewport, no panel; pixel-identical sampled mouth and blink canvas; mode/gain updates; reconnect using same link; zero microphone requests; no uncaught errors. Not a real OBS/hardware test or an end-to-end latency benchmark.
+- If the connection drops, the receiver displays the original still frame and tries reconnecting. Audio is recorded separately in OBS.
+- New page: https://dkoenig44.github.io/Podcast-Studio/studio-1.4-rc.html
+- Pages deployment: https://github.com/DKoenig44/Podcast-Studio/actions/runs/48792346212
