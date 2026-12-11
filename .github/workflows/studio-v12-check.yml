@@ -1,0 +1,29 @@
+name: Studio 1.2 balanced speech validation
+on:
+  push:
+    branches: [feature/balanced-speech-v1.2]
+    paths: ['studio-1.2-rc.html','face-engine-v12.js','studio-v12-test.mjs','.github/workflows/studio-v12-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+      - run: |
+          espeak-ng -v de -s 155 -w speech-left.wav "Moin, was geht? Peter packt beide Pakete. E I S F. Fünf schöne Bücher liegen auf dem Tisch."
+          espeak-ng -v de+m3 -s 172 -w speech-right.wav "Wir fahren heute nach Hamburg. Der nächste Dart geht in die Triple Zwanzig. Ich glaube, wir müssen noch mal darüber sprechen."
+          python3 -m http.server 8765 >/tmp/http.log 2>&1 &
+          node studio-v12-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v12-visual-check
+          path: v12-contact.jpg
