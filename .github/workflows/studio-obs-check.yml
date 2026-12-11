@@ -1,0 +1,28 @@
+name: Studio 1.4 OBS output validation
+on:
+  push:
+    branches: [feature/obs-output-v1.4]
+    paths: ['studio-1.4-rc.html','obs-bridge-v14.js','studio-obs-test.mjs','.github/workflows/studio-obs-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1 peerjs@1.5.5 peer@1.0.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/http.log 2>&1 &
+          node studio-obs-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: obs-browser-check
+          path: |
+            obs-output.png
+            obs-control.png
