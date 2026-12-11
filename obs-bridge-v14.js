@@ -86,5 +86,5 @@ window.PodcastOBS=(()=>{
  function snapshot(){return receiving&&latest&&performance.now()-latestAt<2200?{state:latest,seq}:null}
  window.addEventListener('pagehide',()=>{wanted=false;epoch++;stopPeer()});
  window.addEventListener('pageshow',e=>{if(e.persisted){wanted=receiving||read(enabledStore)==='1';start()}});
- return {receiving,bind,enable,disable,renew,link,publish,snapshot};
+ return {receiving,bind,enable,disable,renew,link,publish,snapshot,active:()=>wanted&&!receiving};
 })();
