@@ -1,0 +1,28 @@
+name: Studio 2.0 Evolution validation
+on:
+  push:
+    branches: [feature/studio-evolution-v2]
+    paths: ['studio-2.0-rc.html','director-v2.js','obs-bridge-v2.js','studio-evolution-test.mjs','.github/workflows/studio-evolution-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1 peerjs@1.5.5 peer@1.0.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/http.log 2>&1 &
+          node studio-evolution-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evolution-browser-check
+          path: |
+            obs-output.png
+            obs-control.png
